@@ -1,0 +1,40 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: #07080f;
+    color: #f1f5f9;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  /* Custom subtle dark scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #0b0e1a;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #1e2847;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #7e22ce;
+  }
+}
+
+@layer utilities {
+  .glass-panel {
+    @apply bg-navy-900/75 backdrop-blur-xl border border-slate-800/80 shadow-xl;
+  }
+  .purple-ring {
+    @apply focus:outline-none focus:ring-2 focus:ring-purple-500/60 focus:border-purple-500;
+  }
+}
