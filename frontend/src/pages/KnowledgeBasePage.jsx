@@ -24,6 +24,7 @@ export function KnowledgeBasePage() {
 
   const [query, setQuery] = useState('');
   const [engine, setEngine] = useState('both');
+  const [subjectFilter, setSubjectFilter] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState(null);
 
@@ -92,6 +93,7 @@ export function KnowledgeBasePage() {
       const data = await api.post('/knowledge/search', {
         query: query.trim(),
         engine,
+        subject: subjectFilter.trim(),
         top_k: 5,
       });
       setResults(data.results || []);
@@ -206,6 +208,14 @@ export function KnowledgeBasePage() {
               onChange={(e) => setQuery(e.target.value)}
               placeholder="e.g., distributed systems laboratory competencies"
               className="flex-1 rounded-xl border border-slate-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white purple-ring"
+            />
+            <input
+              type="text"
+              aria-label="Filter by subject"
+              value={subjectFilter}
+              onChange={(e) => setSubjectFilter(e.target.value)}
+              placeholder="Subject filter"
+              className="w-full sm:w-36 rounded-xl border border-slate-700 bg-navy-950 px-3 py-2.5 text-sm text-white purple-ring"
             />
             <select
               aria-label="Search engine"

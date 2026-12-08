@@ -10,12 +10,36 @@ from app.models.curriculum_model import (
     update_curriculum,
 )
 from app.services.curriculum_normalizer import normalize_generated_curriculum
+from app.services.course_catalog import (
+    ACADEMIC_DISCIPLINES,
+    CATALOG_CHECKED_AT,
+    CATALOG_INSTITUTION,
+    CATALOG_SOURCE_URL,
+)
 from app.services.groq_service import GroqService, GroqServiceError
 from app.services.rag_service import VectorStoreService
+from app.services.schedule_service import (
+    ScheduleConfigError,
+    generate_semester_schedules,
+    validate_holiday_region,
+)
 from app.utils.security import token_required
 from app.utils.validators import validate_curriculum_input
 
 curricula_bp = Blueprint("curricula", __name__, url_prefix="/api/curricula")
+
+
+@curricula_bp.get("/catalog")
+@token_required
+def get_course_catalog():
+    return jsonify(
+        {
+            "institution": CATALOG_INSTITUTION,
+            "source_url": CATALOG_SOURCE_URL,
+            "checked_at": CATALOG_CHECKED_AT,
+            "disciplines": ACADEMIC_DISCIPLINES,
+        }
+    ), 200
 
 
 @curricula_bp.post("/generate")
@@ -26,6 +50,22 @@ def generate():
     cleaned, err = validate_curriculum_input(payload)
     if err:
         return jsonify({"error": err}), 400
+
+    try:
+        validate_holiday_region(cleaned["holiday_region"])
+    except ScheduleConfigError as exc:
+        return jsonify({"error": str(exc)}), 400
+
+    schedule_settings = {
+        "semester_duration_weeks": cleaned["semester_duration_weeks"],
+        "semester_start_date": cleaned["semester_start_date"],
+        "weekly_teaching_hours": cleaned["weekly_teaching_hours"],
+        "sessions_per_week": cleaned["sessions_per_week"],
+        "class_days": cleaned["class_days"],
+        "class_start_time": cleaned["class_start_time"],
+        "holiday_region": cleaned["holiday_region"],
+    }
+    cleaned["schedule_settings"] = schedule_settings
 
     rag_references = []
     rag_context_text = ""
@@ -58,7 +98,10 @@ def generate():
         return jsonify({"error": exc.message}), exc.status_code
 
     normalized = normalize_generated_curriculum(raw_curriculum, cleaned)
-    model_used = current_app.config.get("GROQ_PRIMARY_MODEL", "llama-3.3-70b-versatile")
+    normalized["semesters"] = generate_semester_schedules(
+        normalized["semesters"], schedule_settings
+    )
+    model_used = current_app.config.get("GROQ_PRIMARY_MODEL", "openai/gpt-oss-120b")
     saved = create_curriculum(
         user_id=user_id,
         req=cleaned,

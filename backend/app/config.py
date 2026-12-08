@@ -38,8 +38,8 @@ class Config:
 
     # Groq Cloud API
     GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-    GROQ_PRIMARY_MODEL = os.getenv("GROQ_PRIMARY_MODEL", "llama-3.3-70b-versatile")
-    GROQ_FAST_MODEL = os.getenv("GROQ_FAST_MODEL", "llama-3.1-8b-instant")
+    GROQ_PRIMARY_MODEL = os.getenv("GROQ_PRIMARY_MODEL", "openai/gpt-oss-120b")
+    GROQ_FAST_MODEL = os.getenv("GROQ_FAST_MODEL", "openai/gpt-oss-20b")
     GROQ_MAX_TOKENS = int(os.getenv("GROQ_MAX_TOKENS", "8192"))
     GROQ_TEMPERATURE = float(os.getenv("GROQ_TEMPERATURE", "0.4"))
     GROQ_TIMEOUT_SECONDS = int(os.getenv("GROQ_TIMEOUT_SECONDS", "60"))

@@ -36,6 +36,15 @@ def init_db(db_path: str | None = None) -> None:
     conn = get_connection(target)
     try:
         conn.executescript(schema_sql)
+        for table, column, definition in (
+            ("courses", "schedule_settings_json", "TEXT NOT NULL DEFAULT '{}'"),
+            ("semesters", "schedule_json", "TEXT NOT NULL DEFAULT '{}'"),
+        ):
+            columns = {
+                row["name"] for row in conn.execute(f"PRAGMA table_info({table})")
+            }
+            if column not in columns:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
         conn.commit()
     finally:
         conn.close()

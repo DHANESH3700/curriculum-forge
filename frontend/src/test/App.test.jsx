@@ -1,12 +1,17 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../context/ToastContext';
 import { AuthProvider } from '../context/AuthContext';
 import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterPage } from '../pages/RegisterPage';
 import { GeneratorPage } from '../pages/GeneratorPage';
+import { api } from '../services/api';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function renderWithProviders(ui) {
   return render(
@@ -54,11 +59,26 @@ describe('CurricuForge Frontend', () => {
     ).toBeInTheDocument();
   });
 
-  it('renders all 15 curriculum generator inputs and RAG engine selector', () => {
+  it('renders generator inputs and loads discipline choices from the catalog', async () => {
+    vi.spyOn(api, 'get').mockResolvedValue({
+      institution: 'Prasad V. Potluri Siddhartha Institute of Technology',
+      source_url: 'https://www.pvpsiddhartha.ac.in/curriculumsyllabus_n.html',
+      checked_at: '2026-12-08',
+      disciplines: ['Computer Science and Engineering', 'Mechanical Engineering'],
+    });
     renderWithProviders(<GeneratorPage />);
     expect(screen.getByLabelText(/1\. course name/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/2\. academic discipline/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/15\. additional instructions/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/vector search engine/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Duration per Semester \(weeks\)/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/First Semester Start Date/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Public Holiday Calendar/i)).toHaveValue('IN');
+    expect(screen.getByRole('checkbox', { name: /Class day Monday/i })).toBeChecked();
+    expect(await screen.findByRole('option', { name: 'Mechanical Engineering' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /view official course list/i })).toHaveAttribute(
+      'href',
+      'https://www.pvpsiddhartha.ac.in/curriculumsyllabus_n.html'
+    );
   });
 });

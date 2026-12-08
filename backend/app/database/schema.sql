@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS courses (
     additional_instructions TEXT DEFAULT '',
     evaluation_strategy TEXT DEFAULT '',
     project_recommendations_json TEXT DEFAULT '[]',
+    schedule_settings_json TEXT NOT NULL DEFAULT '{}',
     FOREIGN KEY (curriculum_id) REFERENCES curricula(id) ON DELETE CASCADE
 );
 
@@ -60,6 +61,7 @@ CREATE TABLE IF NOT EXISTS semesters (
     title TEXT NOT NULL,
     summary TEXT DEFAULT '',
     total_hours INTEGER NOT NULL DEFAULT 0,
+    schedule_json TEXT NOT NULL DEFAULT '{}',
     FOREIGN KEY (curriculum_id) REFERENCES curricula(id) ON DELETE CASCADE
 );
 
@@ -108,6 +110,40 @@ CREATE TABLE IF NOT EXISTS assessments (
     answer_key TEXT DEFAULT '',
     rubric_json TEXT DEFAULT '{}',
     FOREIGN KEY (curriculum_id) REFERENCES curricula(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS curriculum_question_banks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    curriculum_id INTEGER NOT NULL,
+    semester_number INTEGER NOT NULL,
+    curriculum_version INTEGER NOT NULL DEFAULT 1,
+    pattern_json TEXT NOT NULL,
+    question_bank_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (curriculum_id) REFERENCES curricula(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS curriculum_exam_papers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    curriculum_id INTEGER NOT NULL,
+    semester_number INTEGER NOT NULL,
+    question_bank_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    paper_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (curriculum_id) REFERENCES curricula(id) ON DELETE CASCADE,
+    FOREIGN KEY (question_bank_id) REFERENCES curriculum_question_banks(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS instructor_question_templates (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    settings_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (user_id, title),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS industry_skills (
@@ -190,4 +226,26 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     description TEXT NOT NULL,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS curriculum_reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    curriculum_id INTEGER NOT NULL,
+    reviewer_name TEXT NOT NULL,
+    reviewer_email TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','in_review','approved','changes_requested')),
+    comment TEXT NOT NULL DEFAULT '',
+    section TEXT NOT NULL DEFAULT 'General',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (curriculum_id) REFERENCES curricula(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS curriculum_accreditation_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    curriculum_id INTEGER NOT NULL,
+    framework TEXT NOT NULL,
+    report_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (curriculum_id) REFERENCES curricula(id) ON DELETE CASCADE
 );

@@ -32,6 +32,7 @@ export function AssistantPage() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [proposal, setProposal] = useState(null);
 
   const bottomRef = useRef(null);
   const toast = useToast();
@@ -120,6 +121,34 @@ export function AssistantPage() {
     }
   };
 
+  const generateProposal = async (intent) => {
+    if (!selectedCurriculumId) {
+      toast.warning('Select a primary curriculum first.');
+      return;
+    }
+    try {
+      const data = await api.post(`/features/${selectedCurriculumId}/proposal`, { intent });
+      setProposal(data.proposal);
+      toast.success('AI proposal ready for review');
+    } catch (err) {
+      toast.error(err.message || 'Could not generate proposal');
+    }
+  };
+
+  const applyProposal = async () => {
+    if (!proposal || !selectedCurriculumId) return;
+    try {
+      await api.post(`/features/${selectedCurriculumId}/proposal/apply`, {
+        title: `Applied: ${proposal.title}`,
+        patch: proposal.patch,
+      });
+      setProposal(null);
+      toast.success('Proposal applied as a new curriculum version');
+    } catch (err) {
+      toast.error(err.message || 'Could not apply proposal');
+    }
+  };
+
   if (loading) {
     return <LoadingSpinner label="Loading AI Curriculum Assistant..." />;
   }
@@ -187,6 +216,33 @@ export function AssistantPage() {
                 ))}
               </select>
             </div>
+          </div>
+
+          <div className="space-y-2 border-t border-slate-800 pt-3">
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 px-1">
+              Applyable AI Suggestions
+            </p>
+            <div className="grid grid-cols-1 gap-2">
+              <button type="button" onClick={() => generateProposal('workload')} className="rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-300 hover:border-purple-500/50">
+                Balance workload
+              </button>
+              <button type="button" onClick={() => generateProposal('assessment')} className="rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-300 hover:border-purple-500/50">
+                Add capstone assessment
+              </button>
+              <button type="button" onClick={() => generateProposal('outcomes')} className="rounded-lg border border-slate-700 px-2.5 py-2 text-xs text-slate-300 hover:border-purple-500/50">
+                Add higher-order outcome
+              </button>
+            </div>
+            {proposal && (
+              <div className="rounded-xl border border-purple-500/30 bg-purple-500/5 p-3 space-y-2">
+                <b className="block text-xs text-purple-200">{proposal.title}</b>
+                <p className="text-[11px] text-slate-400">{proposal.description}</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={applyProposal} className="rounded-lg bg-purple-600 px-2.5 py-1.5 text-[11px] font-semibold text-white">Apply &amp; snapshot</button>
+                  <button type="button" onClick={() => setProposal(null)} className="rounded-lg border border-slate-700 px-2.5 py-1.5 text-[11px] text-slate-300">Reject</button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-1.5 border-t border-slate-800 pt-3">

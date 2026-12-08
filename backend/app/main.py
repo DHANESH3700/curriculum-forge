@@ -10,6 +10,8 @@ from app.routes.curriculum_routes import curricula_bp
 from app.routes.dashboard_routes import dashboard_bp
 from app.routes.export_routes import export_bp
 from app.routes.knowledge_routes import knowledge_bp
+from app.routes.feature_routes import feature_bp
+from app.routes.question_bank_routes import question_bank_bp, question_template_bp
 
 
 def create_app(config_overrides: dict | None = None) -> Flask:
@@ -42,6 +44,9 @@ def create_app(config_overrides: dict | None = None) -> Flask:
     app.register_blueprint(ai_bp)
     app.register_blueprint(knowledge_bp)
     app.register_blueprint(export_bp)
+    app.register_blueprint(feature_bp)
+    app.register_blueprint(question_bank_bp)
+    app.register_blueprint(question_template_bp)
 
     @app.get("/api/health")
     def health_check():

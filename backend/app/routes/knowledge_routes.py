@@ -114,10 +114,17 @@ def upload_document():
 @token_required
 def list_documents():
     db = get_db()
-    rows = db.execute(
-        "SELECT * FROM uploaded_documents WHERE user_id = ? ORDER BY id DESC",
-        (g.current_user["id"],),
-    ).fetchall()
+    subject = str(request.args.get("subject", "")).strip()
+    if subject:
+        rows = db.execute(
+            "SELECT * FROM uploaded_documents WHERE user_id = ? AND lower(subject) LIKE lower(?) ORDER BY id DESC",
+            (g.current_user["id"], f"%{subject}%"),
+        ).fetchall()
+    else:
+        rows = db.execute(
+            "SELECT * FROM uploaded_documents WHERE user_id = ? ORDER BY id DESC",
+            (g.current_user["id"],),
+        ).fetchall()
     return jsonify({"documents": [dict(r) for r in rows]}), 200
 
 
@@ -167,4 +174,7 @@ def search_knowledge():
         engine=engine,
         top_k=top_k,
     )
+    subject = str(data.get("subject", "")).strip().lower()
+    if subject:
+        results = [r for r in results if subject in str(r.get("subject", "")).lower()]
     return jsonify({"results": results, "engine": engine}), 200

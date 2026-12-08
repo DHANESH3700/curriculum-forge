@@ -18,8 +18,10 @@ def _insert_structure_children(
     for sem in normalized.get("semesters", []):
         sem_cur = db.execute(
             """
-            INSERT INTO semesters (curriculum_id, semester_number, title, summary, total_hours)
-            VALUES (?, ?, ?, ?, ?)
+            INSERT INTO semesters (
+                curriculum_id, semester_number, title, summary, total_hours, schedule_json
+            )
+            VALUES (?, ?, ?, ?, ?, ?)
             """,
             (
                 curriculum_id,
@@ -27,6 +29,7 @@ def _insert_structure_children(
                 sem.get("title", "Semester"),
                 sem.get("summary", ""),
                 int(sem.get("total_hours", 0)),
+                json.dumps(sem.get("schedule", {})),
             ),
         )
         semester_id = sem_cur.lastrowid
@@ -171,9 +174,10 @@ def create_curriculum(
             num_semesters, weekly_teaching_hours, total_credits, prerequisites,
             difficulty, target_audience, industry_domain,
             required_technical_skills, learning_methodology,
-            additional_instructions, evaluation_strategy, project_recommendations_json
+            additional_instructions, evaluation_strategy, project_recommendations_json,
+            schedule_settings_json
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             curriculum_id,
@@ -193,6 +197,7 @@ def create_curriculum(
             req.get("additional_instructions", ""),
             normalized.get("evaluation_strategy", ""),
             json.dumps(normalized.get("project_recommendations", [])),
+            json.dumps(req.get("schedule_settings", {})),
         ),
     )
 
@@ -279,7 +284,7 @@ def get_curriculum_by_id(curriculum_id: int, user_id: int) -> dict | None:
                co.target_audience, co.industry_domain,
                co.required_technical_skills, co.learning_methodology,
                co.additional_instructions, co.evaluation_strategy,
-               co.project_recommendations_json
+               co.project_recommendations_json, co.schedule_settings_json
         FROM curricula c
         LEFT JOIN courses co ON co.curriculum_id = c.id
         WHERE c.id = ? AND c.user_id = ?
@@ -294,6 +299,9 @@ def get_curriculum_by_id(curriculum_id: int, user_id: int) -> dict | None:
     data["project_recommendations"] = _loads(
         data.pop("project_recommendations_json", "[]"), []
     )
+    data["schedule_settings"] = _loads(
+        data.pop("schedule_settings_json", "{}"), {}
+    )
 
     sem_rows = db.execute(
         "SELECT * FROM semesters WHERE curriculum_id = ? ORDER BY semester_number, id",
@@ -302,6 +310,7 @@ def get_curriculum_by_id(curriculum_id: int, user_id: int) -> dict | None:
     semesters = []
     for sem in sem_rows:
         sem_dict = dict(sem)
+        sem_dict["schedule"] = _loads(sem_dict.pop("schedule_json", "{}"), {})
         mod_rows = db.execute(
             "SELECT * FROM modules WHERE semester_id = ? ORDER BY module_order, id",
             (sem["id"],),
@@ -427,7 +436,8 @@ def update_curriculum(curriculum_id: int, user_id: int, payload: dict) -> dict |
         """
         UPDATE courses
         SET course_name = ?, description = ?, objectives_json = ?,
-            evaluation_strategy = ?, project_recommendations_json = ?
+            evaluation_strategy = ?, project_recommendations_json = ?,
+            schedule_settings_json = ?
         WHERE curriculum_id = ?
         """,
         (
@@ -442,6 +452,9 @@ def update_curriculum(curriculum_id: int, user_id: int, payload: dict) -> dict |
                     "project_recommendations",
                     existing.get("project_recommendations", []),
                 )
+            ),
+            json.dumps(
+                payload.get("schedule_settings", existing.get("schedule_settings", {}))
             ),
             curriculum_id,
         ),
@@ -502,6 +515,7 @@ def duplicate_curriculum(curriculum_id: int, user_id: int) -> dict | None:
         "educational_level": existing["educational_level"],
         "degree_program": existing.get("degree_program", ""),
         "course_duration": existing.get("duration", ""),
+        "schedule_settings": existing.get("schedule_settings", {}),
         "num_semesters": existing.get("num_semesters", 1),
         "weekly_teaching_hours": existing.get("weekly_teaching_hours", 4),
         "total_credits": existing.get("total_credits", 4),

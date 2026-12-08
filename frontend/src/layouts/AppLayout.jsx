@@ -11,6 +11,7 @@ import {
   X,
   GraduationCap,
   ChevronRight,
+  ClipboardCheck,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -20,6 +21,7 @@ const NAV_ITEMS = [
   { to: '/generate', label: 'AI Generator', icon: Sparkles },
   { to: '/curricula', label: 'Curricula Library', icon: BookOpen },
   { to: '/assistant', label: 'AI Assistant', icon: MessageSquareCode },
+  { to: '/studio', label: 'Quality Studio', icon: ClipboardCheck },
   { to: '/knowledge', label: 'Knowledge Base', icon: Database },
 ];
 

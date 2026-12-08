@@ -12,6 +12,7 @@ import { CurriculaListPage } from './pages/CurriculaListPage';
 import { CurriculumDetailPage } from './pages/CurriculumDetailPage';
 import { AssistantPage } from './pages/AssistantPage';
 import { KnowledgeBasePage } from './pages/KnowledgeBasePage';
+import { CurriculumStudioPage } from './pages/CurriculumStudioPage';
 
 function ProtectedPage({ children }) {
   return (
@@ -76,6 +77,14 @@ export function App() {
               element={
                 <ProtectedPage>
                   <KnowledgeBasePage />
+                </ProtectedPage>
+              }
+            />
+            <Route
+              path="/studio"
+              element={
+                <ProtectedPage>
+                  <CurriculumStudioPage />
                 </ProtectedPage>
               }
             />

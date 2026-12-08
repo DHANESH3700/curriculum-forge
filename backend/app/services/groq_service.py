@@ -56,7 +56,7 @@ class GroqService:
     ) -> str:
         client = self._get_client()
         chosen_model = model or current_app.config.get(
-            "GROQ_PRIMARY_MODEL", "llama-3.3-70b-versatile"
+            "GROQ_PRIMARY_MODEL", "openai/gpt-oss-120b"
         )
         chosen_max_tokens = max_tokens or current_app.config.get("GROQ_MAX_TOKENS", 8192)
         chosen_temp = (
@@ -127,9 +127,10 @@ class GroqService:
 - Academic Discipline: {req['academic_discipline']}
 - Educational Level: {req['educational_level']}
 - Degree / Program: {req['degree_program']}
-- Course Duration: {req['course_duration']}
+- Semester Duration: {req['semester_duration_weeks']} weeks
 - Number of Semesters: {req['num_semesters']}
 - Weekly Teaching Hours: {req['weekly_teaching_hours']}
+- Semester Start Date: {req['semester_start_date']}
 - Total Credits: {req['total_credits']}
 - Student Prerequisites: {req['prerequisites'] or 'None specified'}
 - Course Difficulty: {req['difficulty']}
@@ -209,7 +210,7 @@ Return ONLY a JSON object with this structure:
   }}
 }}
 
-Ensure semesters length matches {req['num_semesters']}, each semester has at least 2 modules, each module has at least 2 topics, learning_outcomes includes at least 4 CLOs and 2 PLOs across Bloom's levels, and assessments includes MCQs, short/long answers, lab exercises, and a capstone/mini-project."""
+Ensure semesters length matches {req['num_semesters']}, each semester has at least 2 modules, each module has at least 2 topics, learning_outcomes includes at least 4 CLOs and 2 PLOs across Bloom's levels, and assessments includes MCQs, short/long answers, lab exercises, and a capstone/mini-project. The backend will create the dated timetable from the academic calendar; do not invent session dates. Set each semester's total_hours to {req['semester_duration_weeks']} × {req['weekly_teaching_hours']} = {req['semester_duration_weeks'] * req['weekly_teaching_hours']} hours."""
 
         raw = self._call_chat(
             messages=[
@@ -295,6 +296,247 @@ Return ONLY JSON:
         )
         data = self._extract_json(raw)
         return data.get("assessments", [])
+
+    def generate_question_bank(
+        self, curriculum: dict, semester: dict, options: dict | None = None
+    ) -> dict:
+        """Generate a chapter-balanced semester exam and practical question bank."""
+        options = options or {}
+        chapters = []
+        for module in semester.get("modules", []):
+            topics = [
+                topic.get("title", "")
+                for topic in module.get("topics", [])
+                if topic.get("title")
+            ]
+            chapters.append({
+                "name": module.get("title", "Chapter"),
+                "topics": topics,
+                "description": module.get("description", ""),
+            })
+        if not chapters:
+            raise GroqServiceError(
+                "This semester has no chapters/modules to create a question bank from.",
+                status_code=400,
+            )
+
+        exam_chapters = [chapter["name"] for chapter in chapters]
+        chapter_weights = options.get("chapter_weights", {})
+        difficulty_balance = options.get("difficulty_balance", "balanced")
+        bloom_focus = options.get("bloom_focus", "balanced")
+        pattern = {
+            "total_marks": 70,
+            "short_question_count": 10,
+            "short_marks_each": 2,
+            "short_section_marks": 20,
+            "long_bank_count": 20,
+            "long_question_marks": 10,
+            "long_attempt_count": 5,
+            "long_section_marks": 50,
+            "practical_question_count": 10,
+            "practical_marks_each": 10,
+            "chapters": exam_chapters,
+            "chapter_weights": {
+                name: max(1, min(5, int(chapter_weights.get(name, 1))))
+                for name in exam_chapters
+            },
+            "difficulty_balance": difficulty_balance,
+            "bloom_focus": bloom_focus,
+        }
+
+        def assigned_chapters(count: int) -> list[str]:
+            weighted_chapters = []
+            for name in exam_chapters:
+                weight = pattern["chapter_weights"][name]
+                weighted_chapters.extend([name] * weight)
+            assignments = exam_chapters[: min(count, len(exam_chapters))]
+            while len(assignments) < count:
+                assignments.append(
+                    weighted_chapters[
+                        (len(assignments) - min(count, len(exam_chapters)))
+                        % len(weighted_chapters)
+                    ]
+                )
+            return assignments
+
+        chapter_context = json.dumps(chapters, ensure_ascii=False)
+
+        def generate_set(
+            label: str,
+            count: int,
+            marks: int,
+            guidance: str,
+            max_tokens: int,
+        ) -> list[dict]:
+            assignments = assigned_chapters(count)
+            prompt = f"""Create exactly {count} original {label} questions for this semester exam.
+Course: {curriculum.get('title', '')}
+Discipline: {curriculum.get('discipline', '')}
+Semester: {semester.get('semester_number', '')} - {semester.get('title', '')}
+Each question is worth exactly {marks} marks.
+Curriculum chapters and their taught content: {chapter_context}
+Chapter emphasis weights (1 = standard, 5 = highest emphasis): {json.dumps(pattern["chapter_weights"])}
+Difficulty balance: {difficulty_balance}. If balanced, vary questions between Intermediate and Advanced.
+Bloom level focus: {bloom_focus}. If balanced, vary levels across Remember, Understand, Apply, Analyze, Evaluate, and Create.
+Assign question 1 to chapter "{assignments[0]}" and continue using this repeating chapter order:
+{json.dumps(assignments, ensure_ascii=False)}
+Write questions strictly from the specified course and chapter content. Avoid duplicates.
+{guidance}
+Return ONLY JSON in this exact shape:
+{{"questions":[{{"question":"Question text","answer_outline":"Concise instructor-only key points or expected practical evidence","difficulty":"Intermediate","bloom_level":"Apply","practical_type":"Optional type for practical questions"}}]}}
+The questions array must contain exactly {count} objects."""
+            raw = self._call_chat(
+                messages=[
+                    {
+                        "role": "system",
+                        "content": "You are an experienced university semester-exam question setter. Produce clear, fair, syllabus-aligned questions in valid JSON only.",
+                    },
+                    {"role": "user", "content": prompt},
+                ],
+                model=current_app.config.get("GROQ_PRIMARY_MODEL"),
+                json_mode=True,
+                max_tokens=max_tokens,
+                temperature=0.35,
+            )
+            generated = self._extract_json(raw).get("questions")
+            if not isinstance(generated, list) or len(generated) != count:
+                raise GroqServiceError(
+                    f"AI returned an incomplete {label} set; expected exactly {count} questions. Please retry.",
+                    status_code=502,
+                )
+            normalized = []
+            for index, item in enumerate(generated):
+                question = item.get("question", "") if isinstance(item, dict) else str(item)
+                if not str(question).strip():
+                    raise GroqServiceError(
+                        f"AI returned an empty {label} question. Please retry.",
+                        status_code=502,
+                    )
+                answer_outline = (
+                    str(item.get("answer_outline", "")).strip()
+                    if isinstance(item, dict)
+                    else ""
+                )
+                if not answer_outline:
+                    raise GroqServiceError(
+                        f"AI omitted the instructor answer outline for a {label} question. Please retry.",
+                        status_code=502,
+                    )
+                difficulty = (
+                    str(item.get("difficulty", "Intermediate")).title()
+                    if isinstance(item, dict)
+                    else "Intermediate"
+                )
+                if difficulty not in {"Beginner", "Intermediate", "Advanced"}:
+                    raise GroqServiceError(
+                        f"AI returned an invalid difficulty for a {label} question.",
+                        status_code=502,
+                    )
+                bloom_level = (
+                    str(item.get("bloom_level", "Apply")).title()
+                    if isinstance(item, dict)
+                    else "Apply"
+                )
+                if bloom_level not in {
+                    "Remember", "Understand", "Apply", "Analyze", "Evaluate", "Create"
+                }:
+                    raise GroqServiceError(
+                        f"AI returned an invalid Bloom level for a {label} question.",
+                        status_code=502,
+                    )
+                normalized_item = {
+                    "number": index + 1,
+                    "chapter": assignments[index],
+                    "question": str(question).strip(),
+                    "marks": marks,
+                    "answer_outline": answer_outline,
+                    "difficulty": difficulty,
+                    "bloom_level": bloom_level,
+                    "approved": False,
+                }
+                if label == "practical":
+                    normalized_item["practical_type"] = (
+                        str(item.get("practical_type") or "Practical application")
+                        if isinstance(item, dict)
+                        else "Practical application"
+                    )
+                normalized.append(normalized_item)
+            return normalized
+
+        short_questions = generate_set(
+            "short-answer",
+            20,
+            2,
+            "Each should be answerable briefly in a few sentences and suitable for a 2-mark university exam question.",
+            3000,
+        )
+        long_questions = generate_set(
+            "long-answer",
+            20,
+            10,
+            "Each should demand a developed explanation, derivation, comparison, analysis, or design appropriate for a 10-mark answer. Make every question distinct.",
+            4500,
+        )
+        practical_questions = generate_set(
+            "practical",
+            10,
+            10,
+            "Every question must require a concrete practical task such as implementing, configuring, solving, measuring, drawing, or interpreting a result. State expected deliverable or evidence.",
+            3000,
+        )
+        return {
+            "pattern": pattern,
+            "short_questions": short_questions,
+            "long_questions": long_questions,
+            "practical_questions": practical_questions,
+        }
+
+    def regenerate_question(
+        self, curriculum: dict, semester: dict, question: dict, section: str
+    ) -> dict:
+        """Regenerate one syllabus-aligned question while preserving its type and marks."""
+        prompt = f"""Create one replacement {section} question for:
+Course: {curriculum.get('title', '')} ({curriculum.get('discipline', '')})
+Semester: {semester.get('semester_number', '')} - {semester.get('title', '')}
+Chapter: {question.get('chapter', '')}
+Marks: {question.get('marks', '')}
+Difficulty: {question.get('difficulty', 'Intermediate')}
+Bloom level: {question.get('bloom_level', 'Apply')}
+Existing question to replace (do not repeat): {question.get('question', '')}
+Use only topics taught in this chapter:
+{json.dumps(semester.get('modules', []), ensure_ascii=False)[:5000]}
+Return one distinct question and concise instructor-only answer outline. For practical questions, include a practical_type.
+Return ONLY JSON:
+{{"question":"...","answer_outline":"...","difficulty":"Intermediate","bloom_level":"Apply","practical_type":"..."}}
+"""
+        raw = self._call_chat(
+            messages=[
+                {
+                    "role": "system",
+                    "content": "You are a university question setter. Produce one valid JSON question grounded in the supplied syllabus.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            model=current_app.config.get("GROQ_PRIMARY_MODEL"),
+            json_mode=True,
+            max_tokens=1200,
+            temperature=0.35,
+        )
+        result = self._extract_json(raw)
+        if not result.get("question") or not result.get("answer_outline"):
+            raise GroqServiceError(
+                "AI returned an incomplete replacement question. Please retry.",
+                status_code=502,
+            )
+        return {
+            **question,
+            "question": str(result["question"]).strip(),
+            "answer_outline": str(result["answer_outline"]).strip(),
+            "difficulty": str(result.get("difficulty", question.get("difficulty", "Intermediate"))).title(),
+            "bloom_level": str(result.get("bloom_level", question.get("bloom_level", "Apply"))).title(),
+            "practical_type": str(result.get("practical_type", question.get("practical_type", ""))),
+            "approved": False,
+        }
 
     def generate_industry_alignment(
         self, curriculum: dict, target_industry: str = ""
