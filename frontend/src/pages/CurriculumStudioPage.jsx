@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   ClipboardCheck,
@@ -27,6 +27,7 @@ export function CurriculumStudioPage() {
   const [curriculumId, setCurriculumId] = useState('');
   const [tab, setTab] = useState('coverage');
   const [data, setData] = useState(null);
+  const featureRequestId = useRef(0);
   const [accreditationReport, setAccreditationReport] = useState(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -59,22 +60,30 @@ export function CurriculumStudioPage() {
   }, [loadCurricula]);
 
   const loadFeature = useCallback(async (featureTab = tab) => {
-    if (!curriculumId) return;
+    const requestId = ++featureRequestId.current;
+    if (!curriculumId) {
+      setData(null);
+      setBusy(false);
+      return;
+    }
+    setData(null);
     setBusy(true);
     try {
+      let result = null;
       if (featureTab === 'coverage') {
-        setData(await api.get(`/features/${curriculumId}/coverage`));
+        result = await api.get(`/features/${curriculumId}/coverage`);
       } else if (featureTab === 'quality') {
-        setData(await api.get(`/features/${curriculumId}/quality`));
+        result = await api.get(`/features/${curriculumId}/quality`);
       } else if (featureTab === 'review') {
-        setData(await api.get(`/features/${curriculumId}/reviews`));
-      } else {
-        setData(null);
+        result = await api.get(`/features/${curriculumId}/reviews`);
       }
+      if (requestId === featureRequestId.current) setData(result);
     } catch (err) {
-      toast.error(err.message || 'Could not load feature data');
+      if (requestId === featureRequestId.current) {
+        toast.error(err.message || 'Could not load feature data');
+      }
     } finally {
-      setBusy(false);
+      if (requestId === featureRequestId.current) setBusy(false);
     }
   }, [curriculumId, tab, toast]);
 
@@ -142,7 +151,9 @@ export function CurriculumStudioPage() {
           aria-label="Selected curriculum"
           value={curriculumId}
           onChange={(e) => {
+            featureRequestId.current += 1;
             setAccreditationReport(null);
+            setData(null);
             setCurriculumId(e.target.value);
           }}
           className="rounded-xl border border-slate-700 bg-navy-950 px-4 py-2.5 text-sm text-white purple-ring"
@@ -158,7 +169,11 @@ export function CurriculumStudioPage() {
           <button
             key={id}
             type="button"
-            onClick={() => setTab(id)}
+            onClick={() => {
+              featureRequestId.current += 1;
+              setData(null);
+              setTab(id);
+            }}
             className={`inline-flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${tab === id ? 'bg-purple-600/20 text-purple-200 border border-purple-500/40' : 'text-slate-400 hover:text-white border border-transparent'}`}
           >
             <Icon className="h-4 w-4" /> {label}

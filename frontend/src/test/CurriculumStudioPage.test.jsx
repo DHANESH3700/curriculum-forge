@@ -61,4 +61,17 @@ describe('CurriculumStudioPage', () => {
     expect(screen.getByText('75%')).toBeInTheDocument();
     expect(screen.getByText(/Program outcomes are defined/)).toBeInTheDocument();
   });
+
+  it('clears stale coverage data before loading quality checks', async () => {
+    render(
+      <ToastProvider>
+        <CurriculumStudioPage />
+      </ToastProvider>
+    );
+
+    expect(await screen.findByText('Outcome Coverage')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Quality Checks/i }));
+
+    expect(await screen.findByText('No structural issues detected.')).toBeInTheDocument();
+  });
 });
