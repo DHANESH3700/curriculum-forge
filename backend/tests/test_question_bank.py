@@ -16,8 +16,6 @@ def client(tmp_path):
     app = create_app({
         "TESTING": True,
         "DATABASE_PATH": str(tmp_path / "test.db"),
-        "VECTOR_STORE_DIR": str(tmp_path / "vector_store"),
-        "FAISS_INDEX_DIR": str(tmp_path / "vector_store" / "faiss"),
         "UPLOAD_FOLDER": str(tmp_path / "uploads"),
         "JWT_SECRET_KEY": "test-jwt-secret-curricuforge-32-bytes-minimum-key",
         "SECRET_KEY": "test-secret-curricuforge-32-bytes-minimum-key",

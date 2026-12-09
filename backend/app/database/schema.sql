@@ -196,6 +196,23 @@ CREATE TABLE IF NOT EXISTS uploaded_documents (
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS knowledge_chunks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    document_id INTEGER NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    filename TEXT NOT NULL DEFAULT '',
+    chunk_index INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id) REFERENCES uploaded_documents(id) ON DELETE CASCADE,
+    UNIQUE (document_id, chunk_index)
+);
+
+CREATE INDEX IF NOT EXISTS idx_knowledge_chunks_user
+    ON knowledge_chunks(user_id);
+
 CREATE TABLE IF NOT EXISTS curriculum_versions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     curriculum_id INTEGER NOT NULL,

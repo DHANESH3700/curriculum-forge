@@ -216,7 +216,7 @@ def create_curriculum(
                 ref.get("document_id"),
                 ref.get("filename", "reference"),
                 ref.get("title", ""),
-                ref.get("source_engine", "chromadb"),
+                ref.get("source_engine", "sqlite_keyword"),
                 float(ref.get("score", 0.0)),
                 ref.get("text", "")[:1000],
             ),

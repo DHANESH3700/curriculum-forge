@@ -76,7 +76,7 @@ def upload_document():
             ext,
             file_size,
             len(chunks),
-            current_app.config.get("CHROMA_COLLECTION_NAME", "curricuforge_knowledge"),
+            "sqlite_keyword",
         ),
     )
     document_id = cur.lastrowid
@@ -162,9 +162,9 @@ def search_knowledge():
     query = str(data.get("query", "")).strip()
     if not query:
         return jsonify({"error": "Search query is required."}), 400
-    engine = str(data.get("engine", "both")).lower()
-    if engine not in {"chroma", "faiss", "both"}:
-        engine = "both"
+    engine = str(data.get("engine", "keyword")).lower()
+    if engine not in {"keyword", "chroma", "faiss", "both"}:
+        engine = "keyword"
     top_k = min(20, max(1, int(data.get("top_k", 5))))
 
     vs = VectorStoreService()

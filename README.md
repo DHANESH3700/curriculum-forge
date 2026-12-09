@@ -1,6 +1,6 @@
 # CurricuForge — Generative AI-Powered Curriculum Design System
 
-CurricuForge is a full-stack SaaS platform that helps educators, instructional designers, and academic departments design, manage, refine, and export structured, industry-aligned academic curricula using **Groq Cloud**, **ChromaDB**, **FAISS**, and **Hugging Face sentence-transformers**.
+CurricuForge is a full-stack SaaS platform that helps educators, instructional designers, and academic departments design, manage, refine, and export structured, industry-aligned academic curricula using **Groq Cloud** and a lightweight **SQLite keyword-search knowledge base**.
 
 ---
 
@@ -12,7 +12,7 @@ CurricuForge is a full-stack SaaS platform that helps educators, instructional d
 - **Bloom's Taxonomy Learning Outcomes:** Produces measurable CLOs and PLOs categorized across Knowledge-based, Skill-based, and Application-based domains.
 - **Industry Alignment Engine:** Synthesizes technical skills, emerging technologies, recommended tools, career paths, and skill-gap analysis—explicitly distinguishing AI advisory recommendations from verified institutional standards.
 - **Semester Exam Question Bank:** Generates 20 two-mark short answers, 20 ten-mark long answers, and 10 practical questions per semester, balanced across chapters with difficulty and Bloom-level controls. Instructors can edit, review, reorder, and regenerate questions, build up to three balanced 70-mark exam versions, export separate answer keys, save generation templates, and export Moodle XML or Canvas-compatible QTI 1.2 ZIP packages.
-- **Dual-Vector RAG Knowledge Base:** Upload PDF, DOCX, TXT, or Markdown reference documents; extract and chunk text; generate Hugging Face embeddings (`sentence-transformers/all-MiniLM-L6-v2` by default); index into both **ChromaDB** and **FAISS**; and ground Groq generation with retrieved citations.
+- **Lightweight Knowledge Base:** Upload PDF, DOCX, TXT, or Markdown reference documents; extract and chunk text; search by matching keywords in SQLite; and ground Groq generation with retrieved citations.
 - **AI Curriculum Assistant:** Context-aware chat supporting curriculum refinement, workload optimization, project ideation, outcome explanation, and two-curriculum comparisons.
 - **Curriculum Management & Versioning:** Save, edit, search, filter by status, duplicate, snapshot versions, and restore historical versions with strict user-level isolation.
 - **Academic PDF & DOCX Export:** Export formatted syllabi with course metadata, outcomes, semester tables, assessments, and industry alignment.
@@ -27,8 +27,7 @@ CurricuForge is a full-stack SaaS platform that helps educators, instructional d
 | **Backend** | Python 3, Flask, Gunicorn |
 | **Database** | SQLite3 (16 normalized relational tables with foreign key enforcement) |
 | **Generative AI** | Groq Cloud API (`openai/gpt-oss-120b` primary, `openai/gpt-oss-20b` fast tasks) |
-| **Vector Stores** | ChromaDB + FAISS (`IndexFlatIP` cosine similarity) |
-| **Embeddings** | Hugging Face `sentence-transformers` (`all-MiniLM-L6-v2`, configurable) |
+| **Knowledge Search** | SQLite keyword matching (no local ML model required) |
 | **Calendar & Exports** | Python `holidays` calendars, ReportLab (PDF), python-docx (DOCX), pypdf (PDF extraction) |
 | **Deployment** | Vercel (Frontend), Gunicorn on Python hosting (Backend) |
 
@@ -41,9 +40,7 @@ flowchart LR
     UI["React + Tailwind + Vite\n(Vercel)"] -->|HTTPS REST + JWT| API["Flask + Gunicorn\n(Python Backend)"]
     API --> DB[("SQLite3\n16 Tables")]
     API -->|Curriculum / Chat / Outcomes| GROQ["Groq Cloud API\n(Primary + Fast Models)"]
-    API -->|Upload & Chunk| HF["Hugging Face\nsentence-transformers"]
-    HF --> CHROMA[("ChromaDB\nPersistent Vector Store")]
-    HF --> FAISS[("FAISS\nIndexFlatIP + Metadata")]
+    API -->|Keyword search| DB
     API -->|ReportLab / python-docx| EXPORT["PDF & DOCX Exports"]
 ```
 
@@ -78,7 +75,6 @@ curriculum/
 │   │   ├── config.py
 │   │   └── main.py
 │   ├── tests/                  # Pytest integration & unit suite
-│   ├── vector_store/           # ChromaDB & FAISS persistent storage
 │   ├── uploads/                # Uploaded reference documents
 │   ├── gunicorn.conf.py
 │   ├── wsgi.py
@@ -155,9 +151,6 @@ When generating a curriculum, set the semester duration in weeks, the first seme
 | `GROQ_FAST_MODEL` | `openai/gpt-oss-20b` | Faster model for lightweight tasks such as chat session titles |
 | `GROQ_MAX_TOKENS` | `8192` | Maximum generation tokens |
 | `GROQ_TEMPERATURE` | `0.4` | Sampling temperature |
-| `EMBEDDING_MODEL` | `sentence-transformers/all-MiniLM-L6-v2` | Hugging Face embedding model |
-| `VECTOR_STORE_DIR` | `./vector_store` | ChromaDB persistence directory |
-| `FAISS_INDEX_DIR` | `./vector_store/faiss` | FAISS index and metadata directory |
 | `UPLOAD_FOLDER` | `./uploads` | Reference document upload directory |
 | `MAX_CONTENT_LENGTH_MB` | `10` | Maximum upload file size in MB |
 
@@ -203,10 +196,10 @@ When generating a curriculum, set the semester duration in weeks, the first seme
 - `GET /api/ai/chat/sessions` / `GET /api/ai/chat/sessions/:id` / `DELETE /api/ai/chat/sessions/:id`
 
 ### Knowledge Base (RAG) & Export
-- `POST /api/knowledge/upload` — Upload PDF/DOCX/TXT/MD, chunk, embed, and index in ChromaDB & FAISS
+- `POST /api/knowledge/upload` — Upload PDF/DOCX/TXT/MD, chunk, and index in SQLite for keyword retrieval
 - `GET /api/knowledge/documents` — List indexed documents
-- `DELETE /api/knowledge/documents/:id` — Delete document from disk, SQLite, ChromaDB, and FAISS
-- `POST /api/knowledge/search` — Query ChromaDB, FAISS, or both
+- `DELETE /api/knowledge/documents/:id` — Delete document chunks from SQLite and remove the uploaded file
+- `POST /api/knowledge/search` — Retrieve matching chunks with lightweight SQLite-backed keyword search
 - `GET /api/export/:id/pdf` — Download formatted PDF syllabus
 - `GET /api/export/:id/docx` — Download formatted DOCX syllabus
 - `GET /api/export/:id/question-bank.pdf?semester_number=` — Download printable semester exam and practical questions
@@ -260,7 +253,7 @@ For another Linux Python host, use Python 3.11+ and this start command (configur
 ## Screenshots
 
 - **Dark SaaS Dashboard:** KPI cards, recent curricula, activity stream, and quick generation shortcuts.
-- **15-Field AI Curriculum Generator:** Interactive academic specification builder with ChromaDB/FAISS RAG grounding.
+- **15-Field AI Curriculum Generator:** Interactive academic specification builder with SQLite keyword-search grounding.
 - **Curriculum Workspace:** Multi-tab editor for semester modules, Bloom's Taxonomy outcomes, industry alignment, assessments, version snapshots, and PDF/DOCX exports.
 
 ---

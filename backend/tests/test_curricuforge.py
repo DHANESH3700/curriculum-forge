@@ -2,7 +2,6 @@ import io
 import json
 from pathlib import Path
 from unittest.mock import patch
-import numpy as np
 import pytest
 from docx import Document as DocxDocument
 from pypdf import PdfReader
@@ -89,15 +88,11 @@ SAMPLE_GROQ_CURRICULUM = {
 @pytest.fixture()
 def app(tmp_path):
     db_path = str(tmp_path / "test.db")
-    vec_dir = str(tmp_path / "vector_store")
-    faiss_dir = str(tmp_path / "vector_store" / "faiss")
     upload_dir = str(tmp_path / "uploads")
     application = create_app(
         {
             "TESTING": True,
             "DATABASE_PATH": db_path,
-            "VECTOR_STORE_DIR": vec_dir,
-            "FAISS_INDEX_DIR": faiss_dir,
             "UPLOAD_FOLDER": upload_dir,
             "JWT_SECRET_KEY": "test-jwt-secret-curricuforge-32-bytes-minimum-key",
             "SECRET_KEY": "test-secret-curricuforge-32-bytes-minimum-key",
@@ -541,7 +536,7 @@ def test_ai_outcomes_assessments_industry_and_chat(app, client):
         assert del_sess.status_code == 200
 
 
-def test_rag_upload_chroma_and_faiss_search(client):
+def test_rag_upload_and_keyword_search(client):
     token, _ = _register_and_login(client)
     headers = {"Authorization": f"Bearer {token}"}
 
@@ -554,49 +549,30 @@ def test_rag_upload_chroma_and_faiss_search(client):
     )
     assert bad_upload.status_code == 400
 
-    # Deterministic normalized embeddings so offline CI runs fast without HF Hub download
-    def fake_embed(texts, model_name=None):
-        vecs = []
-        for t in texts:
-            v = np.zeros(16, dtype="float32")
-            for idx, ch in enumerate(t.encode("utf-8")):
-                v[idx % 16] += (ch % 31) / 31.0
-            norm = np.linalg.norm(v) or 1.0
-            vecs.append(v / norm)
-        return np.asarray(vecs, dtype="float32")
-
     sample_doc = b"Distributed Systems Syllabus: Raft consensus, Paxos, sharding, and vector clocks."
-    with patch("app.services.rag_service.embed_texts", side_effect=fake_embed):
-        up_res = client.post(
-            "/api/knowledge/upload",
-            headers=headers,
-            data={
-                "file": (io.BytesIO(sample_doc), "distributed_syllabus.txt"),
-                "title": "Distributed Syllabus Standard",
-                "subject": "Computer Science",
-            },
-            content_type="multipart/form-data",
-        )
-        assert up_res.status_code == 201
-        doc_id = up_res.get_json()["document"]["id"]
+    up_res = client.post(
+        "/api/knowledge/upload",
+        headers=headers,
+        data={
+            "file": (io.BytesIO(sample_doc), "distributed_syllabus.txt"),
+            "title": "Distributed Syllabus Standard",
+            "subject": "Computer Science",
+        },
+        content_type="multipart/form-data",
+    )
+    assert up_res.status_code == 201
+    doc_id = up_res.get_json()["document"]["id"]
 
-        chroma_res = client.post(
-            "/api/knowledge/search",
-            headers=headers,
-            json={"query": "Raft consensus", "engine": "chroma"},
-        )
-        assert chroma_res.status_code == 200
-        assert len(chroma_res.get_json()["results"]) == 1
-        assert chroma_res.get_json()["results"][0]["source_engine"] == "chromadb"
+    search_res = client.post(
+        "/api/knowledge/search",
+        headers=headers,
+        json={"query": "Raft consensus", "engine": "keyword"},
+    )
+    assert search_res.status_code == 200
+    results = search_res.get_json()["results"]
+    assert len(results) == 1
+    assert results[0]["source_engine"] == "sqlite_keyword"
+    assert results[0]["document_id"] == doc_id
 
-        faiss_res = client.post(
-            "/api/knowledge/search",
-            headers=headers,
-            json={"query": "Raft consensus", "engine": "faiss"},
-        )
-        assert faiss_res.status_code == 200
-        assert len(faiss_res.get_json()["results"]) == 1
-        assert faiss_res.get_json()["results"][0]["source_engine"] == "faiss"
-
-        del_res = client.delete(f"/api/knowledge/documents/{doc_id}", headers=headers)
-        assert del_res.status_code == 200
+    del_res = client.delete(f"/api/knowledge/documents/{doc_id}", headers=headers)
+    assert del_res.status_code == 200

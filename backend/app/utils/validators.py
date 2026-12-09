@@ -112,9 +112,7 @@ def validate_curriculum_input(data: dict) -> tuple[dict, str | None]:
         "learning_methodology": str(data.get("learning_methodology", "Project-Based Learning")).strip()[:200],
         "additional_instructions": str(data.get("additional_instructions", "")).strip()[:1500],
         "use_rag": bool(data.get("use_rag", True)),
-        "rag_engine": str(data.get("rag_engine", "both")).lower()
-        if str(data.get("rag_engine", "both")).lower() in {"chroma", "faiss", "both"}
-        else "both",
+        "rag_engine": "keyword",
     }
     if cleaned["weekly_teaching_hours"] > sessions_per_week * 8:
         return {}, "Increase classes per week so no class session exceeds 8 hours."

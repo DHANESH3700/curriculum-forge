@@ -33,9 +33,9 @@ const FEATURES = [
   },
   {
     icon: Database,
-    title: 'Dual-Vector RAG Knowledge Base',
+    title: 'Lightweight RAG Knowledge Base',
     description:
-      'Upload syllabus standards into Hugging Face embeddings indexed across both ChromaDB and FAISS.',
+      'Upload syllabus references and retrieve relevant excerpts with lightweight keyword search.',
   },
   {
     icon: Sparkles,
@@ -101,7 +101,7 @@ export function LandingPage() {
         <section className="relative z-10 max-w-5xl mx-auto px-6 pt-16 pb-20 text-center">
           <div className="inline-flex items-center gap-2 rounded-full border border-purple-500/30 bg-purple-500/10 px-4 py-1.5 text-xs font-medium text-purple-300 mb-6">
             <Sparkles className="h-3.5 w-3.5" />
-            Powered by Groq Cloud, ChromaDB, FAISS &amp; Hugging Face Embeddings
+            Powered by Groq Cloud &amp; SQLite
           </div>
 
           <h1 className="text-4xl sm:text-6xl font-extrabold tracking-tight text-white leading-[1.1]">

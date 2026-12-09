@@ -23,7 +23,7 @@ export function KnowledgeBasePage() {
   const [subject, setSubject] = useState('');
 
   const [query, setQuery] = useState('');
-  const [engine, setEngine] = useState('both');
+  const [engine, setEngine] = useState('keyword');
   const [subjectFilter, setSubjectFilter] = useState('');
   const [searching, setSearching] = useState(false);
   const [results, setResults] = useState(null);
@@ -61,7 +61,7 @@ export function KnowledgeBasePage() {
     setUploading(true);
     try {
       await api.upload('/knowledge/upload', formData);
-      toast.success('Document indexed into ChromaDB and FAISS!');
+      toast.success('Document added to the keyword-search knowledge base.');
       setFile(null);
       setTitle('');
       setSubject('');
@@ -98,7 +98,7 @@ export function KnowledgeBasePage() {
       });
       setResults(data.results || []);
     } catch (err) {
-      toast.error(err.message || 'Vector search failed');
+      toast.error(err.message || 'Keyword search failed');
     } finally {
       setSearching(false);
     }
@@ -109,7 +109,7 @@ export function KnowledgeBasePage() {
       <div>
         <div className="inline-flex items-center gap-2 rounded-full border border-purple-500/30 bg-purple-500/10 px-3 py-1 text-xs font-medium text-purple-300 mb-2">
           <Database className="h-3.5 w-3.5" />
-          ChromaDB + FAISS + Hugging Face Embeddings
+          SQLite Keyword Search
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-white tracking-tight">
           Knowledge Base &amp; RAG Studio
@@ -183,7 +183,7 @@ export function KnowledgeBasePage() {
             {uploading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Chunking &amp; Embedding...
+                Preparing document...
               </>
             ) : (
               <>
@@ -197,16 +197,16 @@ export function KnowledgeBasePage() {
         <form onSubmit={handleSearch} className="glass-panel rounded-2xl p-6 space-y-4">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2">
             <Search className="h-4 w-4 text-purple-400" />
-            Test Vector Retrieval
+            Test Keyword Retrieval
           </h2>
 
           <div className="flex flex-col sm:flex-row gap-3">
             <input
               type="text"
-              aria-label="Semantic search query"
+              aria-label="Keyword search query"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="e.g., distributed systems laboratory competencies"
+              placeholder="e.g., Raft consensus"
               className="flex-1 rounded-xl border border-slate-700 bg-navy-950 px-3.5 py-2.5 text-sm text-white purple-ring"
             />
             <input
@@ -223,9 +223,7 @@ export function KnowledgeBasePage() {
               onChange={(e) => setEngine(e.target.value)}
               className="rounded-xl border border-slate-700 bg-navy-950 px-3 py-2.5 text-sm text-slate-200 purple-ring"
             >
-              <option value="both">ChromaDB + FAISS</option>
-              <option value="chroma">ChromaDB</option>
-              <option value="faiss">FAISS</option>
+              <option value="keyword">SQLite keyword search</option>
             </select>
           </div>
 
@@ -235,7 +233,7 @@ export function KnowledgeBasePage() {
             className="inline-flex items-center gap-2 rounded-xl border border-purple-500/40 bg-purple-600/20 hover:bg-purple-600/30 px-4 py-2 text-sm font-semibold text-purple-200 transition-all"
           >
             {searching ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-            Run Similarity Search
+            Run Keyword Search
           </button>
 
           {results !== null && (

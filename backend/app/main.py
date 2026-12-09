@@ -22,8 +22,6 @@ def create_app(config_overrides: dict | None = None) -> Flask:
         app.config.update(config_overrides)
 
     os.makedirs(os.path.dirname(app.config["DATABASE_PATH"]), exist_ok=True)
-    os.makedirs(app.config["VECTOR_STORE_DIR"], exist_ok=True)
-    os.makedirs(app.config["FAISS_INDEX_DIR"], exist_ok=True)
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
     init_db(app.config["DATABASE_PATH"])
@@ -60,7 +58,7 @@ def create_app(config_overrides: dict | None = None) -> Flask:
                 ),
                 "primary_model": app.config.get("GROQ_PRIMARY_MODEL"),
                 "fast_model": app.config.get("GROQ_FAST_MODEL"),
-                "embedding_model": app.config.get("EMBEDDING_MODEL"),
+                "knowledge_search": "sqlite_keyword",
             }
         ), 200
 

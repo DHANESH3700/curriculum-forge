@@ -44,15 +44,6 @@ class Config:
     GROQ_TEMPERATURE = float(os.getenv("GROQ_TEMPERATURE", "0.4"))
     GROQ_TIMEOUT_SECONDS = int(os.getenv("GROQ_TIMEOUT_SECONDS", "60"))
 
-    # Embeddings & Vector Stores
-    EMBEDDING_MODEL = os.getenv(
-        "EMBEDDING_MODEL", "sentence-transformers/all-MiniLM-L6-v2"
-    )
-    VECTOR_STORE_DIR = _resolve_path("VECTOR_STORE_DIR", "vector_store")
-    CHROMA_COLLECTION_NAME = os.getenv(
-        "CHROMA_COLLECTION_NAME", "curricuforge_knowledge"
-    )
-    FAISS_INDEX_DIR = _resolve_path("FAISS_INDEX_DIR", "vector_store/faiss")
     RAG_TOP_K = int(os.getenv("RAG_TOP_K", "5"))
     RAG_CHUNK_SIZE = int(os.getenv("RAG_CHUNK_SIZE", "800"))
     RAG_CHUNK_OVERLAP = int(os.getenv("RAG_CHUNK_OVERLAP", "120"))

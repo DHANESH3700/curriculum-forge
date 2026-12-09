@@ -28,7 +28,7 @@ describe('CurricuForge Frontend', () => {
     renderWithProviders(<LandingPage />);
     expect(screen.getAllByText(/CurricuForge/i).length).toBeGreaterThan(0);
     expect(screen.getByText(/Academic Curricula/i)).toBeInTheDocument();
-    expect(screen.getByText(/Dual-Vector RAG Knowledge Base/i)).toBeInTheDocument();
+    expect(screen.getByText(/Lightweight RAG Knowledge Base/i)).toBeInTheDocument();
   });
 
   it('validates login form when submitted empty', async () => {

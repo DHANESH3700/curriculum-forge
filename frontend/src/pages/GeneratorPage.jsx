@@ -33,7 +33,7 @@ const INITIAL_FORM = {
   learning_methodology: 'Project-Based & Outcomes-Based Education (OBE)',
   additional_instructions: '',
   use_rag: true,
-  rag_engine: 'both',
+  rag_engine: 'keyword',
 };
 
 export function GeneratorPage() {
@@ -512,7 +512,7 @@ export function GeneratorPage() {
                 Ground generation with uploaded Knowledge Base (RAG)
               </label>
               <p className="text-xs text-slate-400 mt-0.5">
-                Retrieves relevant syllabus excerpts via Hugging Face embeddings before prompting Groq.
+                Retrieves matching syllabus keywords from uploaded references before prompting Groq.
               </p>
             </div>
           </div>
@@ -524,9 +524,7 @@ export function GeneratorPage() {
               onChange={updateField('rag_engine')}
               className="rounded-xl border border-slate-700 bg-navy-950 px-3 py-2 text-xs text-slate-200 purple-ring"
             >
-              <option value="both">ChromaDB + FAISS</option>
-              <option value="chroma">ChromaDB Only</option>
-              <option value="faiss">FAISS Only</option>
+              <option value="keyword">SQLite keyword search</option>
             </select>
           )}
         </div>
