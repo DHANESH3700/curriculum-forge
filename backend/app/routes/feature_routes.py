@@ -388,12 +388,13 @@ def export_calendar(curriculum_id):
                 else:
                     topic_names.append(str(topic))
             summary = f"Semester {semester.get('semester_number', 1)} - " + ", ".join(topic_names)
+            escaped_summary = summary[:200].replace(",", r"\,").replace("\n", " ")
             lines += [
                 "BEGIN:VEVENT",
                 f"UID:{curriculum_id}-{semester.get('semester_number')}-{session.get('session_number')}@curricuforge",
                 f"DTSTART:{start_dt.strftime('%Y%m%dT%H%M%S')}",
                 f"DTEND:{end_dt.strftime('%Y%m%dT%H%M%S')}",
-                f"SUMMARY:{summary[:200].replace(',', '\\,').replace('\\n', ' ')}",
+                f"SUMMARY:{escaped_summary}",
                 "END:VEVENT",
             ]
     lines.append("END:VCALENDAR")
